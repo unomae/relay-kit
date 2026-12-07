@@ -1,6 +1,6 @@
 ---
 name: yourturn
-version: 1.3.1
+version: 1.3.2
 description: |
   Pick up work on a machine you have been away from: sync, then report what changed, where the
   work stands, and what still needs starting.
@@ -75,6 +75,24 @@ the ritual; report it as "sync needs a login on this machine" and stop, as for a
 
 Steps 2.1 and 2.2 use those two anchors, never `ORIG_HEAD`. If the shell does not carry variables
 across calls, substitute the SHAs you actually measured — do not reach for `ORIG_HEAD` instead.
+
+**If the pull was cut off rather than refused** — a `timeout` wrapper, your tool's own time limit,
+exit 124 or 137 — check whether it landed before you stop. On Windows, killing the shell around
+`git` does not always kill `git.exe`, which can finish the pull seconds later: the ritual then
+reports a failed sync over a repo that is already up to date.
+
+```bash
+ls "$(git rev-parse --git-path index.lock)"   # must be gone; if present, wait up to ~30s and re-check
+git rev-parse HEAD '@{u}'                     # the two SHAs must match
+git merge-base --is-ancestor "$RELAY_BEFORE" HEAD && echo fast-forward
+git diff --name-only --diff-filter=U          # must print nothing
+```
+
+Only when HEAD moved off `RELAY_BEFORE`, equals the upstream, got there by fast-forward, the lock
+is gone and nothing is unmerged did the sync land. Then set `RELAY_AFTER` to the current HEAD,
+report "pull was interrupted (exit N) but landed: `<before>`→`<after>`, equal to upstream" and
+continue. If HEAD did not move, you cannot tell "nothing new upstream" from "fetch never
+finished" — treat it as a failed sync.
 
 **On conflict, divergence or any other error: stop.** Report what failed and which files are
 affected. Do not resolve, reset, stash or check anything out. Do not continue to the later steps —

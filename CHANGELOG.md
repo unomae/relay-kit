@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.4.2
+
+`/yourturn` no longer reports a failed sync when an interrupted pull actually finished.
+
+- `/yourturn` (1.3.2): when the pull is cut off (a `timeout` wrapper, the agent tool's own time
+  limit, exit 124 or 137), check before stopping whether it landed: index lock gone, HEAD moved
+  off the anchor, equal to the upstream, reached by fast-forward, nothing unmerged. Only then
+  continue, and say the pull was interrupted. If HEAD did not move, it is still a failed sync,
+  because "nothing new upstream" and "fetch never finished" look the same
+- Why: on Windows, killing the shell around `git` does not always kill `git.exe`. In the author's
+  private version the pull exited 137 and the ritual stopped, while `git.exe` finished the
+  fast-forward two seconds later and left the repo already up to date
+- Verified: in the private version, a scripted check of the same rules passes 4 temporary-repo
+  cases (HEAD unmoved, fast-forwarded, lock held, diverged from upstream), and both an
+  always-pass and an always-fail mutation turn them red. Not verified: this kit's wording has not
+  been exercised in a session, and a real interrupted pull has not been run through it on Windows
+
 ## 1.4.1
 
 `/yourturn` no longer waits on a login prompt during the pull; the `hooks-path` adapter says an absolute path counts.
