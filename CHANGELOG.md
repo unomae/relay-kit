@@ -1,5 +1,32 @@
 # Changelog
 
+## 1.4.3
+
+`/afk` fixes subdirectory worktree detection, checks for unrelated edits before restoring `.claude/settings.json`, and removes per-directory shell forks when checking for unlisted projects; `/handoff` stops overwriting earlier same-day notes.
+
+- `/afk` (1.1.1):
+  - Step 0 passes `--path-format=absolute` to `git rev-parse --git-dir` / `--git-common-dir`,
+    preventing a false "worktree session" warning when invoked from a subdirectory
+  - Step 3 adds a pre-restore diff check before `git checkout -- .claude/settings.json` (ignoring
+    only the machine-local keys being moved and trailing comma/whitespace churn); if any other
+    uncommitted edit is present, stop and leave the restore to the user
+  - Step 5 replaces the `basename` / `ls -A` / `grep` loop with pure-bash parameter expansion,
+    glob emptiness check, and `case` substring matching (macOS bash 3.2 compatible; eliminates
+    per-directory MSYS forks on Windows Git Bash)
+  - Output verdict clarifies that local checks being clean does not mark unverified or skipped
+    checks as clean
+- `/handoff` (1.2.1):
+  - Step 4 adds a `YYYY-MM-DD_HHMMSS` timestamp, `_1.._100` collision suffix, short-name validation,
+    and `set -C` (noclobber) exclusive creation so multiple same-day handoffs for the same project
+    never silently overwrite an earlier note
+  - Notes that `umask 077` does not restrict Windows ACLs; Step 3 redaction remains the real secret
+    boundary
+- Verified: JSON parsing of `marketplace.json` and `plugin.json` exits 0; personal-data grep returns
+  0 hits; all three new shell snippets (`--path-format=absolute` from a subdirectory, pure-bash
+  missing-project loop, and `set -C` collision-safe handoff write + pre-restore settings diff)
+  verified in isolated temporary repos on Windows Git Bash. Not verified: live Claude Code session
+  runs and macOS bash 3.2 execution
+
 ## 1.4.2
 
 `/yourturn` no longer reports a failed sync when an interrupted pull actually finished.

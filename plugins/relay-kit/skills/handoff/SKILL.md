@@ -1,6 +1,6 @@
 ---
 name: handoff
-version: 1.2.0
+version: 1.2.1
 description: |
   Write a handoff note that another session, another model or another person can pick up cold.
   Triggers on "handoff", "hand this off", "write a handoff note", "I'm switching to <other tool>",
@@ -157,11 +157,36 @@ secrets and stay.
 
 ### Step 4 — Write the note
 
+Put the redacted note into `HANDOFF_CONTENT` (as data, never `eval`), validate `<project>` as a
+safe short name (`[a-zA-Z0-9_-]+`), and write exclusively with a timestamp and collision suffix so
+running `/handoff` twice on the same day never silently overwrites an earlier note:
+
 ```bash
+case "$topic" in ''|*[!a-zA-Z0-9_-]*) echo 'invalid project short name, not written'; exit 1 ;; esac
+[ -n "${HANDOFF_CONTENT:-}" ] || { echo 'empty handoff content, not written'; exit 1; }
 HANDOFF_DIR="$REPO_ROOT/${user_config.handoff_dir}"
-mkdir -p "$HANDOFF_DIR"
-OUT="$HANDOFF_DIR/$(date +%Y-%m-%d)_<project>_handoff.md"
+mkdir -p "$HANDOFF_DIR" || exit 1
+STAMP=$(date +%Y-%m-%d_%H%M%S) || exit 1
+stem="$HANDOFF_DIR/${STAMP}_${topic}_handoff"
+OUT="$stem.md"
+collision=0
+while [ -e "$OUT" ] || [ -L "$OUT" ]; do
+  collision=$((collision + 1))
+  [ "$collision" -le 100 ] || { echo 'too many colliding handoff files, not written'; exit 1; }
+  OUT="${stem}_${collision}.md"
+done
+# set -C (noclobber) prevents concurrent sessions from clobbering the same path
+if (umask 077; set -C; printf '%s\n' "$HANDOFF_CONTENT" > "$OUT"); then
+  printf 'HANDOFF_WRITTEN=%s\n' "$OUT"
+else
+  echo 'handoff not written: creation failed or filename race; existing file kept'
+  exit 1
+fi
 ```
+
+**Windows permission note:** `umask 077` restricts file mode on macOS and Linux, but has no effect
+on Windows ACLs (the file inherits the directory's ACL). Do not claim the note is owner-only on
+Windows — the real secret boundary is Step 3 redaction.
 
 **Do not move this back under `.claude/`.** Claude Code treats that directory as protected: a
 write there prompts for permission on every run, and fails outright in a non-interactive session.
@@ -251,7 +276,7 @@ Keep it under 20 lines.
 ```markdown
 **Handoff note written**
 - Project: <project>
-- File: `<handoff_dir>/<YYYY-MM-DD>_<project>_handoff.md`
+- File: `<handoff_dir>/<YYYY-MM-DD_HHMMSS>_<project>_handoff.md`
 - Volatile layer: <N> decisions, <M> unresolved, <K> dead ends
 - Confidence: [verified] <N> · [unverified] <M> · [?] <K>
 - Next Actions: <N> | first: <one line, or "none (topic closed)">

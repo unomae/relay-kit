@@ -1,6 +1,6 @@
 ---
 name: afk
-version: 1.1.0
+version: 1.1.1
 description: |
   Read-only end-of-session sweep: what did I leave behind before walking away from this machine?
   Triggers on "afk", "logging off", "done for today", "packing up", "switching to my other machine".
@@ -47,8 +47,12 @@ If you are inside a git worktree rather than the main checkout, say so — the s
 but the user should know which tree they are looking at:
 
 ```bash
-[ "$(git rev-parse --git-dir)" != "$(git rev-parse --git-common-dir)" ] && echo "worktree session"
+[ "$(git rev-parse --path-format=absolute --git-dir)" != "$(git rev-parse --path-format=absolute --git-common-dir)" ] && echo "worktree session"
 ```
+
+Always compare absolute paths: inside a subdirectory, `--git-dir` can be absolute while
+`--git-common-dir` is relative (`../.git`), which would otherwise misreport a main checkout as a
+worktree.
 
 If `REPO_ROOT` is empty, fall back to the configured `repo_root` (`${user_config.repo_root}`).
 If that is empty too, report the host and stop guessing.
@@ -111,6 +115,22 @@ If it shows up as modified, say so and offer the fix — move the machine-local 
 `.claude/settings.local.json`, which is git-ignored and still takes precedence. **Only after the
 user says yes.** No hit, no line in the output.
 
+**Before restoring `.claude/settings.json` after the user agrees:** `git checkout -- .claude/settings.json`
+discards the whole file, including any other uncommitted edits (such as newly added permissions),
+with no undo. Verify that *only* the machine-local keys changed before restoring:
+
+```bash
+# Replace the key regex with the actual machine-local key names being moved.
+# Ignore trailing commas and whitespace so comma churn on the previous line does not false-positive.
+norm() { grep -vE '"(agentPushNotifEnabled|inputNeededNotifEnabled)"' | sed 's/,[[:space:]]*$//; s/^[[:space:]]*//; s/[[:space:]]*$//' | grep -v '^$'; }
+diff <(git -C "$REPO_ROOT" show HEAD:.claude/settings.json | norm) <(norm < "$REPO_ROOT/.claude/settings.json")
+```
+
+- No output → only those machine-local keys changed; safe to move them and restore the shared file.
+- **Any output → stop and do not restore.** Show the extra diff lines to the user so they can keep
+  or commit them first; moving the machine-local keys into `.claude/settings.local.json` is still
+  safe.
+
 ### Step 4 — Running services
 
 Ports come from the **Services** table in the relay config. With no config, skip this step
@@ -161,13 +181,30 @@ ends up reading the wrong file.
 
 ```bash
 CFG="$REPO_ROOT/${user_config.config_path}"
-[ -f "$CFG" ] && for d in "$REPO_ROOT"/*/; do
-  name=$(basename "$d")
-  case "$name" in .*|node_modules|dist|build|target|vendor) continue;; esac
-  [ -z "$(ls -A "$d" 2>/dev/null)" ] && continue
-  grep -q "$name" "$CFG" || echo "not in relay config: $name/"
-done
+if [ -f "$CFG" ]; then
+  cfg_text=$(cat "$CFG")
+  _dir_nonempty() {
+    local _f
+    for _f in "$1"/* "$1"/.[!.]* "$1"/..?*; do
+      [ -e "$_f" ] || [ -L "$_f" ] && return 0
+    done
+    return 1
+  }
+  for d in "$REPO_ROOT"/*/; do
+    [ -d "$d" ] || continue
+    name=${d%/}; name=${name##*/}
+    case "$name" in .*|node_modules|dist|build|target|vendor) continue;; esac
+    _dir_nonempty "$d" || continue
+    case "$cfg_text" in
+      *"$name"*) ;;
+      *) echo "not in relay config: $name/" ;;
+    esac
+  done
+fi
 ```
+
+Pure bash (no `basename`, `ls`, or `grep` forks inside the loop): compatible with macOS bash 3.2
+and avoids slow per-directory subprocess spawning on Windows Git Bash.
 
 Offer to add the missing rows. **Wait for a yes.** Nothing missing → say nothing.
 
@@ -213,7 +250,7 @@ is not one of them. If everything is clean, say so in one line instead of paddin
 - <notes from the config's Notes section>
 
 **Verdict**
-- Clean, safe to walk away — or: <N> things to deal with first
+- Local checks clean (note any unverified or skipped checks above; never mark unverified checks as clean) — or: <N> things to deal with first
 
 **Next**
 - On the other machine, run `/yourturn`
