@@ -13,9 +13,12 @@ finished with, costs you an evening — and it happens on the run where you were
 attention, because you were leaving.
 
 So: the rituals earn trust by being safe to run without reading the output first. Where a fix is
-obvious they offer it and wait. (`/yourturn` also overwrites a one-line bookmark in
-`~/.cache/relay-kit/`, outside the repo — it holds a commit SHA and touches neither git nor your
-files.) The only unconditional write in the kit is `/handoff` creating a
+obvious they offer it and wait. `/yourturn` keeps one local record per checkout and branch in
+`$XDG_CACHE_HOME/relay-kit/` (default `~/.cache/relay-kit/`). Before pulling it saves the
+original base and a pending run ID. After preparing the summary it atomically replaces
+that record with the confirmed SHA and timestamp. A retry can recover even the first pull.
+Legacy one-line bookmarks remain readable and untouched. The cache holds no report text.
+The only unconditional write in the kit is `/handoff` creating a
 new file, which cannot destroy anything.
 
 **If you add a check, it reports. It does not fix.**
@@ -65,8 +68,9 @@ The most dangerous output this kit can produce is not an error. It is a clean re
 that silently never ran — a missing command swallowed by a redirect, a network call that timed out,
 an empty variable that made a loop iterate zero times.
 
-Every check therefore has three outcomes, not two: **found something**, **found nothing**, and
-**could not tell**. The third is printed, never folded into the second.
+A **checked** item has evidence, with or without a finding. **Not checked** means a step
+could not start. **Failed** means it ran without a reliable result. **Not applicable** covers
+disabled checks and things outside the chosen scope. Keep the reason visible for each gap.
 
 This is also why `/yourturn` warns when a pull updated the relay setup itself: instructions load
 before the pull, so that run used the previous version, and its output looks perfectly normal.

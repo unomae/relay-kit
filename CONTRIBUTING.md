@@ -119,7 +119,10 @@ claude -p "/relay-kit:afk" --allowedTools "Bash(git *)" Bash Read Grep Glob
 
 `--allowedTools Bash` on its own does **not** get past the permission gate for `git fetch`; the
 `Bash(git *)` entry has to be listed explicitly. Add `Write Edit` when testing `/journal` or
-`/handoff`, which are the only rituals that write anything.
+`/handoff`. For `/yourturn`, point `XDG_CACHE_HOME` at a disposable directory outside
+the test checkout. Run against a local bare remote and verify the loaded version first.
+Interrupt pickup after the first pull, retry on the same branch and check that each new
+commit appears once. A subsequent successful pickup should show no new commits.
 
 Check both JSON manifests still parse:
 

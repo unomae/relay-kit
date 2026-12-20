@@ -69,6 +69,18 @@ next_hint: Pull before anything else — the desktop pushed three commits after 
 Omit the key when there is no real signal. An invented hint is worse than none: it will be
 followed.
 
+## Same-day updates
+
+- With no header, prepend a complete frontmatter block and keep the original body intact.
+  An opening delimiter without a closing one, invalid YAML or duplicate keys need review.
+  Leave the file unchanged when uncertain.
+- Preserve custom fields, comments, unrelated sections, checkboxes and other sessions'
+  tasks. Keep an existing summary unless the user approves a change. Merge additions once.
+- Keep up to five priority items in a new summary. When full, retain extra tasks in the
+  body and mention the limit. Never trim a pre-existing longer list silently.
+- If one session checked off a task while another changed its meaning, ask which state to
+  keep. Do not silently reopen it or mark the replacement complete.
+
 ## `device`
 
 Whatever tells you *which machine* — a hostname, or a short label like `laptop` / `desktop`.
