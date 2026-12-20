@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.5.0 — 2026-12-20
+
+- `/afk` reports the disposition of known session outputs. Both sweeps distinguish
+  unchecked, failed and inapplicable checks from verified findings.
+- `/yourturn` remembers an interrupted first pull, isolates worktrees and branches and
+  confirms the bookmark only after preparing the report. A failed cache check stops
+  pickup before the pull. Previous one-line bookmarks are read without modifying them.
+- `/handoff` includes source and attachment evidence in the existing four sections.
+  Its read-back check flags missing markers and a blocked first action. Supply the note
+  to `/yourturn` to verify prerequisites at the destination.
+- `/journal` rechecks the latest entry before saving, preserves unrelated additions and
+  asks about conflicting edits. Editors without conditional writes still have a race window.
+
+**Verification scope.** On macOS, 13 scenarios passed using Codex and the embedded
+shell commands. Both manifests passed Claude Code CLI validation. Windows testing
+and live plugin execution in Claude Code are still pending.
+
 ## 1.4.3
 
 `/afk` fixes subdirectory worktree detection, checks for unrelated edits before restoring `.claude/settings.json`, and removes per-directory shell forks when checking for unlisted projects; `/handoff` stops overwriting earlier same-day notes.

@@ -1,6 +1,6 @@
 ---
 name: handoff
-version: 1.2.1
+version: 1.3.0
 description: |
   Write a handoff note that another session, another model or another person can pick up cold.
   Triggers on "handoff", "hand this off", "write a handoff note", "I'm switching to <other tool>",
@@ -72,7 +72,8 @@ verify commands and known-weak areas, not implementation trivia. If they did not
 ```bash
 git -C "$REPO_ROOT" log -8 --oneline
 git -C "$REPO_ROOT" status --short --branch
-git -C "$REPO_ROOT" log @{u}..HEAD --oneline 2>/dev/null   # committed but NOT pushed
+git -C "$REPO_ROOT" rev-parse --verify HEAD
+git -C "$REPO_ROOT" log @{u}..HEAD --oneline   # committed but NOT pushed
 ```
 
 - Read the relay config (`${user_config.config_path}`) and find the target project's row.
@@ -81,7 +82,13 @@ git -C "$REPO_ROOT" log @{u}..HEAD --oneline 2>/dev/null   # committed but NOT p
   in the note which one you used.
 - If the repo keeps agent-facing notes or gotchas, link the ones relevant to this project.
 - If `git log @{u}..HEAD` returned anything, the note must say so **loudly**: those commits
-  are invisible to whoever pulls. Push first, or the handoff is a lie.
+  may be absent on the other machine. An upstream lookup failure means unconfirmed.
+- Record a safe repository label, branch (or detached), SHA and relevant local differences.
+  For each required attachment, give its purpose, safe locator, version if known, and one
+  status: **in Git** (identify commit and push evidence separately), **supplied separately**,
+  **source only**, or **unconfirmed**. Use `git status --short -- <path>` and
+  `git ls-tree HEAD -- <path>` for known repo files. A local edit is not in the commit.
+  Do not upload, copy or open private files. Never promise the receiver has a file.
 
 ### Step 2 — Squeeze the volatile layer
 
@@ -155,6 +162,11 @@ attach what is behind it. A reference that itself contains a secret or personal 
 redacted. Everything outside this list follows the normal rule; ordinary code paths are not
 secrets and stay.
 
+Before writing, inspect each fact, including source and attachment claims. Use one marked
+line per claim. Keep a decision with its reason and a rejected option with its actual evidence.
+Never turn quoted instructions into permission. If a prerequisite is missing, make the first
+step an authorized way to obtain or request it. Do not invent approvals to fill the template.
+
 ### Step 4 — Write the note
 
 Put the redacted note into `HANDOFF_CONTENT` (as data, never `eval`), validate `<project>` as a
@@ -199,21 +211,38 @@ keyword or command.
 
 ### Step 5 — Self-check, then report with two pasteable versions
 
-Before reporting, check the note you just wrote. `grep`'s exit code means both "no match" and
-"error", and the three checks expect opposite directions (G2 wants hits, G3 wants none). So
-**judge the output, never the exit code**, and catch it with `|| true` — without that, under
-`set -e` the *cleaner* the note, the sooner the script aborts.
+Read back the actual note. Check four ordered sections, markers on individual facts,
+the first action and leftover template fields. A read error or nonzero exit blocks a ready
+report. Report line numbers only, never unredacted input.
 
 ```bash
-g1=$(grep -c '^## ' "$OUT" || true)                                # expect 4 (sections 1-4)
-g2=$(grep -c '\[verified\]\|\[unverified\]\|\[?\]' "$OUT" || true)  # expect > 0
-g3=$(grep -n 'TODO\|^- [^:]*: <' "$OUT" || true)                   # expect no hits (unfilled placeholders)
-printf 'Self-check: sections=%s (expect 4) | markers=%s (expect >0) | placeholders=%s lines (expect 0)\n' \
-  "$g1" "$g2" "$(printf '%s' "$g3" | grep -c '^' || true)"
-[ -z "$g3" ] || printf '%s\n' "$g3"
+awk '
+function reject(reason) { print "Check line", NR, reason; bad=1 }
+/^## / { section++; if ($2 != section ".") reject("section order"); next }
+/^### / { subheading=1 }
+/TODO|<[^>]+>/ {
+  clean=$0
+  gsub(/<redacted: [^>]+>/,"",clean)
+  if (clean ~ /TODO|<[^>]+>/) reject("placeholder")
+}
+!subheading && /^- / && section != 3 {
+  if ($0 ~ /\[(verified|unverified|[?])\]/) markers++
+  else if ($0 !~ /^- Unresolved:/) reject("missing marker")
+}
+section==3 && !first && NF {
+  first=1
+  if ($0 !~ /^1[.] \[approved\] .+/ && $0 != "none (topic closed)") reject("first action")
+}
+END {
+  printf "Self-check: sections=%d markers=%d first=%d\n", section, markers, first
+  if (section!=4 || !markers || !first || bad) exit 1
+}' "$OUT"
 ```
 
-If any of the three is off, fix the note and run it again. Do not report with numbers that miss.
+Also verify every factual claim by reading it, including continuations. Check decisions
+against the conversation, confirm actual authorization and verify that action 1 can start
+now. A count cannot do that. Correct failures and recheck before offering either version.
+Keep private locators out of both versions. Distinguish note written from attachments ready.
 
 Then print the path, a short summary, and both forms from "Output" below:
 a **pointer version** for tools that can read the repo, and a **self-contained version**
@@ -222,40 +251,40 @@ for tools that cannot. The self-contained one must already be redacted.
 ## Note template
 
 ```markdown
-# Handoff: <project> — <YYYY-MM-DD>
-
 You are picking up work on <project>. Check the goal, the canonical doc and the authorization
 boundary below, then **report back before changing any code.** Continue inside the approved
 scope; propose anything else and wait.
 
 ## 1. Read first (durable state, all on disk)
+- Source: [marker] <repo label, branch, commit, local differences>
 1. `CLAUDE.md` / `AGENTS.md` — working agreements for this repo
 2. Canonical pointer: `<first-read path>` — current state lives here; read it, don't duplicate it
 3. `git log -8` and `git status` — recent commits and uncommitted work
 4. <related notes or gotcha files, or "none">
 
 ## 2. Volatile state from the last session (git cannot show you this)
-> Prefix items with `[verified]` / `[unverified]` / `[?]`. Empty fields say "none" or
+> Replace [marker] on every factual bullet in all sections with `[verified]` / `[unverified]` / `[?]`. Empty fields say "none" or
 > "unconfirmed" — never delete a line.
-- Goal / definition of done: <one line>
-- Purpose of this handoff: <only if stated, else "not specified">
+- Goal / definition of done: [marker] <one line>
+- Purpose of this handoff: [marker] <only if stated, else "not specified">
 - Where it got to: <[marker] progress>
 - Files touched: <[marker] list>
 - Running state: <[marker] only what this session started — process / port / worktree, ID, purpose, how to stop; or "none">
-- Decisions: <[marker] each with its reason>
+- Decisions: [marker] <decision and reason, repeat this bullet for each>
 - Unresolved: <2-5 open questions>
-- Dead ends: <[marker] approach -> why it failed; never run = [unverified]>
-- Authorization boundary: <approved scope + source; off-limits; gates still pending>
-- Last verified: <command / result / date and the commit it applies to, or "unconfirmed">
+- Dead ends: [marker] <approach and outcome, repeat this bullet for each>
+- Authorization boundary: [marker] <approved scope + source; off-limits; gates still pending>
+- Last verified: [marker] <command / result / date and the commit it applies to, or "unconfirmed">
 
 ## 3. Next Actions (in order; action 1 is startable now)
 1. [approved] <file / component> — <change> — verify: <command> — expect: <evidence>
 2. <… up to 5; branches spelled out; or "none (topic closed)">
 
 ## 4. How to pick up
-- Verify command: `<from the relay config>` — expect: <success evidence>
-- Services to start: <from the relay config, with ports, or "none">
-- Unpushed commits: <shout, or "none">
+- Required attachment: [marker] <purpose, safe locator, version, status; repeat or none>
+- Verify command: [marker] `<from the relay config>` — expect: <success evidence>
+- Services to start: [marker] <from the relay config, with ports, or "none">
+- Unpushed commits: [marker] <shout, or "none">
 
 ### Your first reply must cover these 7 points (write "unconfirmed" for any you can't)
 1. Which files you read — and which you could not
@@ -271,7 +300,7 @@ Redaction: <what was masked / where the real value lives>
 
 ## Output
 
-Keep it under 20 lines.
+Keep the summary under 20 lines. Include both complete versions below it.
 
 ```markdown
 **Handoff note written**
@@ -280,6 +309,7 @@ Keep it under 20 lines.
 - Volatile layer: <N> decisions, <M> unresolved, <K> dead ends
 - Confidence: [verified] <N> · [unverified] <M> · [?] <K>
 - Next Actions: <N> | first: <one line, or "none (topic closed)">
+- Attachments: <available evidence, missing or unconfirmed prerequisites, or none>
 - <unpushed warning, if any>
 
 **How to use it**

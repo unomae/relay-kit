@@ -84,6 +84,18 @@ A real `/afk` run in a demo repo that has one unpushed commit and a stray file:
 
 ---
 
+### Two checks you can reproduce
+
+These panels show command output from two isolated test repos. In the first, the report
+has been committed locally, but the draft is still untracked.
+
+![Departure check showing one local commit, modified notes and an untracked draft](docs/media/departure.png)
+
+In the second, the first pull succeeded but pickup stopped before confirmation. The retry
+lists both commits once and records the new starting point.
+
+![Recovery test showing the same two commits before interruption and on retry](docs/media/pickup.png)
+
 ## Quick start
 
 Requires Claude Code.
@@ -183,14 +195,23 @@ This is why you can run the rituals without reading the output first:
 - Never stop a running service, or delete anything
 - Never overwrite uncommitted work
 
-`/afk` and `/yourturn` **report**; you decide. Where a fix is obvious they offer it and wait for a
-yes. The kit writes in exactly three places: `/handoff` creating its note, `/journal` writing
-the entry you just dictated, and `/yourturn` overwriting a one-line bookmark (the commit it last
-picked up at) in `~/.cache/relay-kit/`, outside your repo.
+The sweep reports what it checked, what failed, what it could not check and what was
+out of scope. A failed sync stops pickup. Local checks cannot prove what reached another machine.
 
-If a check cannot run — a platform missing a command, a repo that will not answer — it is marked
-**unverified** and the rest of the sweep continues. A check that fails must never be able to
-report as a check that passed.
+### What survives an interruption?
+
+- **Leaving.** `/afk` flags known drafts and reports still in temporary storage. It only
+  checks outputs from this session and never moves them.
+- **Handing off.** `/handoff` writes a redacted Markdown note with the source revision and
+  required attachments. Give the note to `/yourturn` explicitly to check availability on
+  arrival. A committed file may still be missing on the other machine.
+- **Picking up.** Before a fast-forward pull, `/yourturn` records the starting commit under
+  `$XDG_CACHE_HOME/relay-kit/` (default `~/.cache/relay-kit/`). Retry on the same checkout
+  and branch to recover commits from an interrupted pickup. The bookmark advances once
+  the summary is prepared, even if delivery then fails. A missing cache loses that history.
+  A busy or unreadable cache stops the pull. Inspect active writers before handling a stale lock.
+- **Journalling.** `/journal` rereads the entry after confirmation and pauses on conflicts.
+  Without conditional writes, another editor can still race the final save.
 
 ---
 

@@ -1,6 +1,6 @@
 ---
 name: afk
-version: 1.1.1
+version: 1.2.0
 description: |
   Read-only end-of-session sweep: what did I leave behind before walking away from this machine?
   Triggers on "afk", "logging off", "done for today", "packing up", "switching to my other machine".
@@ -30,8 +30,11 @@ written. By then you are somewhere else.
 
 - **Read-only scan, then a list.** It tells you what is still loose. You decide what to do.
 - **Never** commit, push, stash, reset, restore files, stop services or delete anything on its own.
-- Any check that fails (a broken repo, a command the platform lacks) is marked "unverified" and
-  the sweep continues. One failed check must not swallow the others.
+- Keep a short record per check: **checked** (scope and finding, including problems),
+  **not checked** (missing tool or access), **failed** (attempted, include the error), or
+  **not applicable** (disabled or outside scope). Keep going after independent failures.
+  Group successful checks and disabled adapters. Retain each failure and skipped check
+  with its reason even when this exceeds the line budget. Local refs cannot prove remote state.
 
 ## Steps
 
@@ -78,6 +81,19 @@ Report in this order of severity:
   "junk that was never going to be committed" (lock files, local databases, build output).
   Do not nag about the second kind.
 - **A branch with no upstream** — remind the user that pushing needs `-u` the first time.
+
+### Step 1a — Work outside Git
+
+Consider only outputs you know this session produced, including reports, previews and drafts.
+Never search the machine or other sessions. Use explicit user decisions and check known paths
+within scope without opening private content. Count each output once:
+
+- **Saved** — confirmed at its intended destination. Say if availability elsewhere is unknown.
+- **Pending** — a wanted output is temporary, unsaved or missing. Lead with this risk.
+- **Discarded by choice** — the user explicitly declined to keep it. Leave it alone.
+- **Unverified** — insufficient evidence or a failed check. Give the reason.
+
+Omit this section if there were no known outputs. Never archive, move, open or delete anything.
 
 ### Step 2 — Drift on the projects you touched
 
@@ -211,8 +227,7 @@ Offer to add the missing rows. **Wait for a yes.** Nothing missing → say nothi
 ### Step 6 — Adapters
 
 Run the checks enabled in the config's **Adapters** table, reading each one's instructions from
-the plugin's `adapters/<name>.md`. Adapters that are off produce no output at all — a check that
-cannot fire should not take up a line.
+the plugin's `adapters/<name>.md`. Group disabled adapters on the scope line.
 
 ### Step 7 — The list, and the follow-up questions
 
@@ -230,6 +245,8 @@ is not one of them. If everything is clean, say so in one line instead of paddin
 ```markdown
 **AFK sweep**
 - Host: <hostname> | Repo: <path> <(worktree) if applicable>
+- Scope: local snapshot | <checks and results, including gaps and reasons>
+- Session outputs: <saved / pending / discarded by choice / unverified counts and exceptions>
 
 **Loose ends**
 - Committed but not pushed: <N> commits — `git push`
@@ -250,7 +267,8 @@ is not one of them. If everything is clean, say so in one line instead of paddin
 - <notes from the config's Notes section>
 
 **Verdict**
-- Local checks clean (note any unverified or skipped checks above; never mark unverified checks as clean) — or: <N> things to deal with first
+- Pending outputs, unpushed work or failed Git checks: deal with these first. Otherwise list
+  outstanding checks or say local checks clean only if all applicable checks succeeded.
 
 **Next**
 - On the other machine, run `/yourturn`

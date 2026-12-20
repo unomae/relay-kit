@@ -1,6 +1,6 @@
 ---
 name: journal
-version: 1.0.1
+version: 1.1.0
 description: |
   Guided daily learning journal — seven questions, written to a dated Markdown file with
   frontmatter the relay rituals can read cheaply.
@@ -30,15 +30,17 @@ the frontmatter, so it stays cheap.
 - Journal directory: `${user_config.journal_dir}`, relative to whichever of those applies.
 - Full path: `<root>/<journal_dir>/YYYY-MM/YYYY-MM-DD.md`.
 
-Create the month directory if it does not exist.
+Create the month directory only after confirmation, if needed.
 
 ## Writing an entry
 
 ### Step 0 — Date, and what already exists
 
 1. Run `date` — never assume today's date.
-2. If today's file already exists, ask whether to **add to it** or **rewrite it**. Adding means
-   reading the current entry and merging; rewriting replaces it.
+2. Resolve today's exact path as `ENTRY`. Record the revision below before reading the file
+   and again after. If it changed, reread. Keep that baseline and the user's requested changes
+   separate. If it exists, ask whether to **add to it** or **rewrite it**. A rewrite requires
+   explicit approval of the exact replacement. An unreadable or malformed entry blocks saving.
 3. Read yesterday's entry if there is one. If its "tomorrow" list has items, mention them before
    starting:
 
@@ -48,6 +50,26 @@ Create the month directory if it does not exist.
    normal. A file that exists but cannot be read (permissions, a cloud-sync placeholder that is
    not on disk yet) → say once that yesterday's entry could not be read, with the error, and
    carry on. Never turn a failed read into "nothing carried over from yesterday".
+
+Use this check at each read and just before saving. A failed command, unexpected file type
+or inaccessible parent means unknown, never permission to create a replacement. Resolve a
+missing month directory separately by inspecting its parent before treating a day as new.
+
+```bash
+(
+set -eu
+parent=$(dirname "${ENTRY:?}")
+[ -d "$parent" ] && [ -x "$parent" ] && [ -r "$parent" ] || exit 1
+[ ! -L "$ENTRY" ] || exit 1
+if [ -f "$ENTRY" ]; then
+  git hash-object --no-filters -- "$ENTRY"
+elif [ ! -e "$ENTRY" ]; then
+  echo absent
+else
+  exit 1
+fi
+)
+```
 
 ### Step 1 — Ask, one question at a time
 
@@ -63,7 +85,7 @@ Wait for each answer before asking the next. "Skip" means skip.
 6. **One small thing you control that you could do better tomorrow?**
 7. **Top three for tomorrow?**
 
-### Step 2 — Write the file
+### Step 2 — Draft the entry
 
 The frontmatter is what the relay rituals read, so it comes first and it is not optional:
 
@@ -113,7 +135,17 @@ about who did what.
 
 ### Step 3 — Confirm, then save
 
-Show the entry and ask whether anything should change before saving.
+1. Show the proposed changes and wait for confirmation. On cancellation write nothing.
+2. Reread the latest entry, checking its revision as in Step 0. If another writer added
+   unrelated text, apply only your confirmed additions to that version. Follow
+   [the merge rules](references/frontmatter.md#same-day-updates). If the same field or task
+   changed differently, show both versions and ask. Never replay an old rewrite over new text.
+3. Recheck the latest revision immediately before saving. On change, stop and reconcile
+   again. Prefer an edit tool that rejects stale reads; create new files exclusively.
+   Without conditional writes a race remains between the check and save. Disclose this
+   limitation and defer if another writer is active. Never claim an atomic merge.
+4. Read back the saved entry. Verify prior text and unknown fields survived an addition and
+   the approved changes appear exactly once. Report any mismatch; do not retry blindly.
 
 ### Step 4 — Offer to commit
 
