@@ -1,8 +1,8 @@
 {
   "name": "relay-kit",
   "displayName": "Relay Kit",
-  "version": "1.5.0",
-  "description": "Three read-only rituals that keep context alive across machines, tools and sessions: /afk (leave clean), /handoff (extract volatile memory), /yourturn (pick up).",
+  "version": "2.0.0",
+  "description": "Cross-device, multi-tool relay rituals: read-only /afk, /handoff, /yourturn, plus opt-in /closeout (full and -mini), facts-first /journal, and /project-sync.",
   "author": {
     "name": "KAKA",
     "url": "https://github.com/unomae"
@@ -16,7 +16,9 @@
     "cross-device",
     "workflow",
     "session",
-    "git"
+    "git",
+    "closeout",
+    "worktree"
   ],
   "userConfig": {
     "config_path": {
@@ -31,10 +33,16 @@
       "description": "Used only when a session starts outside a git repo. Leave empty to make the rituals ask instead of guessing.",
       "required": false
     },
+    "workspace_root": {
+      "type": "directory",
+      "title": "Workspace root (for multi-repo-sweep)",
+      "description": "Optional. Parent directory containing sibling git repositories scanned when the multi-repo-sweep adapter is enabled. Leave empty if you only sweep one repository.",
+      "required": false
+    },
     "vault_root": {
       "type": "directory",
       "title": "Notes vault root",
-      "description": "Optional. Where your daily journals live if they are NOT inside the repo (Obsidian vault, OneDrive folder, etc). Leave empty to keep journals in the repo.",
+      "description": "Optional. Where your daily journals live if they are NOT inside the repo (Obsidian vault, cloud-synced folder, etc). Leave empty to keep journals in the repo.",
       "required": false
     },
     "journal_dir": {

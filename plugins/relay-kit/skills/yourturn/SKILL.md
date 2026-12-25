@@ -1,9 +1,9 @@
 ---
 name: yourturn
-version: 1.4.0
+version: 2.0.0
 description: |
   Pick up work on a machine you have been away from: sync, then report what changed, where the
-  work stands, and what still needs starting.
+  work stands, what needs a decision, and what still needs starting.
   Triggers on "yourturn", "your turn", "I'm back", "picking this up", "what did I miss".
   Never resets, stashes, force-pulls or resolves conflicts on its own.
 user-invocable: true
@@ -15,12 +15,13 @@ tags:
 
 # YourTurn
 
-The third of the three relay rituals: `/afk` leaves the machine clean, `/handoff` writes down what
+The arrival ritual: `/afk` (or `/closeout`) leaves the machine clean, `/handoff` writes down what
 only exists in the conversation, **`/yourturn` picks the work back up.**
 
 This is not `git pull` with extra steps. Pulling tells you the files changed. This tells you
-**what the work is now, and what you have to do about it** — which projects moved, which have open
-work, what state has gone stale, and what services need starting on this machine.
+**what you can do right now on this machine** — what arrived while you were away, what belongs
+on another machine or needs your hands/decision, what state has gone stale, and what services
+need starting here.
 
 ## Core principle
 
@@ -35,14 +36,16 @@ Resolve the target the way `project-sync` does: an explicit path if given, other
 working directory if it is a git repo. Never search the workspace by project name, never fall back
 to a default project, never change directory on the user's behalf.
 
-Read the relay config at `${user_config.config_path}` if it exists; its tables drive Steps 4 and 7.
-Test for it — do not infer it from the absence of one. If it does not exist, say so as an
-observation. If you have not looked yet, the config is *unchecked*, which is not the same claim.
+Read the relay config at `${user_config.config_path}` (default `.claude/relay.config.md`) if it
+exists; its tables drive Steps 4 and 7. Test for it — do not infer it from the absence of one.
+If it does not exist, say so as an observation. If you have not looked yet, the config is
+*unchecked*, which is not the same claim.
 
-**Write the scope down before you go any further.** This ritual scans exactly one repo, and every
-check that cannot fire here — an adapter switched off, a missing config, another repo you also work
-in but did not name — produces no output at all. A report that stays silent about them is
-indistinguishable from one that looked and found nothing. Note, before Step 2:
+**Write the scope down before you go any further.** This ritual scans one target repo by default
+(plus sibling checkouts only when `multi-repo-sweep` is enabled), and every check that cannot
+fire here — an adapter switched off, a missing config, another repo you also work in but did not
+name — produces no output at all. A report that stays silent about them is indistinguishable from
+one that looked and found nothing. Note, before Step 2:
 
 - the absolute path you are about to scan;
 - adapters marked `no` in the config; or that the config is absent, if you checked and it was;
@@ -52,8 +55,8 @@ indistinguishable from one that looked and found nothing. Note, before Step 2:
 - any check skipped because the files it needs are not in this repo.
 
 Those belong at the top of the output as a scope line, not buried at the end. Do **not** go hunting
-for the other repos to close the gap — naming what you did not look at is the point, and searching
-the workspace is still forbidden by the target rule above.
+for other repos unless `multi-repo-sweep` is enabled — naming what you did not look at is the
+point, and searching the workspace by name is still forbidden by the target rule above.
 
 For each check report **checked** (scope and finding, including problems), **not checked**
 (missing tool, access or step not reached), **failed** (attempted, include the error), or
@@ -155,7 +158,8 @@ fi
   work shows up. Head the section "since your last pickup here (<time>)".
 - Commits **made on this machine** → the count only. You were there; `git log` has the details.
 - First pickup → list all commits since the first attempt, including interrupted pulls. Never present a fallback as "since your last pickup".
-- Nothing from elsewhere → one line, and move on.
+- **0 commits from elsewhere** → one line, and when referencing recent journal context in the
+  summary, label it **"Last session's work"** rather than implying new work arrived while away.
 - Group by the project prefix in the commit subject when there is one.
 - Known blind spot: deleting a worktree branch deletes its reflog, so its commits count as "from
   elsewhere". That errs toward listing too much, never too little.
@@ -190,13 +194,23 @@ before dependent work; independent tasks can proceed within current authorizatio
 notes without a manifest still work: flag unavailable evidence, never infer completeness.
 No note supplied? Do not search for one.
 
-**If the user named a project:**
+**If the user named a project (`/yourturn <project>`):**
 
 1. Find its row in the relay config. If there is no config or no row, fall back to the project's
    `PLAN.md`, then `README.md`, and say which one you used.
 2. Read that first-read document and record the path you actually read.
-3. Report five fixed fields: **Current**, **Next**, **Blocked**, **Last verified**, **Staleness**.
-4. For `Staleness`, compare what the document claims against git history and recent changes.
+3. **Inspect branches for that project's repository**, even if the journal or handoff mentioned
+   no branch (handles nested repos cleanly without changing `yourturn`'s target repo):
+   ```bash
+   proj_root=$(git -C "<project-dir>" rev-parse --show-toplevel 2>/dev/null)
+   proj_prefix=$(git -C "<project-dir>" rev-parse --show-prefix 2>/dev/null)
+   git -C "$proj_root" branch -vv --no-merged HEAD
+   ```
+   Report any unmerged branches and whether they touch `<proj_prefix>` (use `.` when empty).
+   If the directory cannot be resolved cleanly, mark project branches "unverified" and do not
+   widen the scan.
+4. Report five fixed fields: **Current**, **Next**, **Blocked**, **Last verified**, **Staleness**.
+5. For `Staleness`, compare what the document claims against git history and recent changes.
    Newer code with an untouched entry document means the document is probably behind. Not enough
    evidence means "unverified" — never guess.
 
@@ -208,7 +222,7 @@ unchecked checkboxes in its first-read document.
 for f in ./*/PLAN.md; do
   [ -f "$f" ] || continue
   proj=$(dirname "$f" | sed 's|^\./||')
-  boxes=$(grep -cE '^[[:space:]]*([-*]|[0-9]+[.)])[[:space:]]*\[ \]' "$f")
+  boxes=$(grep -cE '^[[:space:]]*([-*]|[0-9]+[.)])[[:space:]]*\[ \]' "$f" || true)
   if [ -z "$boxes" ]; then echo "$proj: count failed"
   elif [ "$boxes" -gt 0 ]; then echo "$proj: $boxes open"; fi
 done
@@ -266,47 +280,65 @@ are named in the scope line instead (Step 1), so "switched off" never reads as "
 
 Prepare all sections below, including missing evidence and adapter results. Only when
 sync, commit enumeration and the setup check succeeded without a setup change, run
-**finish** from [the same transaction](references/pickup.md) using this run’s receipt.
+**finish** from [the same transaction](references/pickup.md) using this run's receipt.
 Include the result in the report. Never borrow another run's receipt. Independent gaps
 (e.g. missing journal) stay visible but do not invalidate verified Git data. Confirmation
 means the summary was prepared, not that it was delivered or read.
 
 ## Output
 
-Under 40 lines, scannable in one pass. Mark anything uncertain as "unverified" rather than
-smoothing it over.
+Under 45 lines, scannable in one pass (failures, unchecked items, and decision cards are never
+cut). Mark anything uncertain as "unverified" rather than smoothing it over.
+
+**Action triage rule:** Put line 1 straight on what can be resumed on *this* machine (up to 3
+confirmed items). Partition every remaining actionable item into **mutually exclusive** buckets —
+an item appears in **one** bucket only, never duplicated across lists:
+
+1. **Next on this machine** — executable right here inside current authorization.
+2. **Other machine / Cloud** — work that belongs on another host or an unattended runner (omit if empty).
+3. **Human-only** — manual QA, logins, or external actions requiring your hands (no decision needed).
+4. **Needs your decision** — always keep this section (write `none` if empty). Read the source
+   before writing a decision card; if unread, say "source not read" and do not fabricate a recommendation.
 
 ```markdown
-**YourTurn — picked up**
+**YourTurn — picked up** | <what you can resume right now on this machine>
 - Host: <hostname> | Repo: <path> | Branch: <branch>
-- Scope: this repo only — `<absolute path>`
+- Scope: this repo only (or multi-repo-sweep count) — `<absolute path>`
 - Checks: <findings, failures and unperformed checks with reasons; disabled adapters grouped>
 - Bookmark: <recorded / pending or unconfirmed and why>
 - Pull: <result> | Working tree: <clean / N modified>
 
-**New since you left** (since your last pickup here, <time>: N from elsewhere, M made here — or N since the first attempt)
+**New since you left** (since your last pickup here, <time>: N from elsewhere, M made here — or "Last session's work" when N=0)
 - <commits from elsewhere, all of them, grouped by project>
 
-**Project state** (when a project was named)
+**Watch out** (never omit; write "none" when all checks passed cleanly)
+- <unchecked/failed checks, stale hints, untracked/ignored PLAN files, queue jams>
+
+**Next on this machine** (or "none")
+1. <project / ID>: <one concrete action>
+
+*Other machine / Cloud:* <item> (omit line if empty)
+
+**Human-only** (manual actions, no decision needed; omit if empty)
+- <project / ID>: <what needs your hands and why>
+
+**Needs your decision** (<N> items, or "none")
+- **<One-line title>** (<source path or ID>)
+  - What: <one line with evidence>
+  - Why now: <cost or deadline, or "no deadline">
+  - Options: <A / B>; recommend <X> because <reason>
+  - After you decide: <what the agent will do + what needs your hands>
+
+**Project state** (when a project was named — include unmerged project branches)
 - First read: `<path actually read>`
-- Current: <where it stands>
-- Next: <up to 5>
-- Blocked: <or "nothing">
-- Last verified: <what, when — or "unverified">
-- Staleness: fresh / possibly behind (+ evidence) / unverified
+- Current / Next / Blocked / Last verified / Staleness
 
 **Open work** (when no project was named — one line each)
 - `<project>` — <N> open items (details: `/yourturn <project>`)
 
-**This machine**
-- .env: <ok / missing> | deps: <ok / reinstall> | ports: <free / taken>
-
-**Start when you need them**
-- `npm run dev` — web (5173)
-- `uvicorn app.main:app --reload` — api (8000)
-
-**Suggested first move**
-- <one thing>
+**This machine & services**
+- Env: .env <ok/missing> | deps <ok/reinstall> | ports <free/taken>
+- Start when needed: `npm run dev` (web, 5173) — or "no services configured"
 ```
 
 ## Rules

@@ -6,7 +6,8 @@ setup has and most setups do not. This document is mostly about how to write one
 Before anything else, read [`docs/DESIGN.md`](docs/DESIGN.md). It explains the invariants, and a
 change that breaks one of them will be rejected however well it works. The short version:
 
-> Rituals report. They do not fix. A check that fails must never look like a check that passed.
+> Read-only rituals report; they never fix. State-changing wrap-up stays behind `/closeout`'s
+> explicit authorization gate. A check that fails must never look like a check that passed.
 
 ---
 
@@ -16,13 +17,13 @@ change that breaks one of them will be rejected however well it works. The short
 .claude-plugin/marketplace.json     marketplace entry
 plugins/relay-kit/
   .claude-plugin/plugin.json        plugin manifest + machine-level userConfig
-  skills/<ritual>/SKILL.md          the five rituals
-  adapters/<name>.md                optional checks
+  skills/<skill>/SKILL.md           the six skills (afk, closeout, handoff, yourturn, journal, project-sync)
+  adapters/<name>.md                nine optional checks (all off by default)
 templates/relay.config.md           the per-repo config users copy
 docs/DESIGN.md                      why the kit is shaped this way
 ```
 
-There is no build step and no code. Everything an agent runs, it reads as Markdown.
+There is no build step and no compiled code. Everything an agent runs, it reads as Markdown.
 
 ---
 
@@ -34,18 +35,18 @@ Adapters are off by default so that installing the kit does not hand someone a s
 that can never fire in their setup. The test is simple: **if most users would see this check do
 something useful, it belongs in the ritual itself, not in an adapter.**
 
-If the check only makes sense when you have a nested checkout, a Windows-flattened symlink, a
-notes vault outside the repo, or some other thing you have and your neighbour does not, it is an
-adapter.
+If the check only makes sense when you have nested checkouts, multiple sibling repos, heavy git
+worktree usage, plan-ID tracking, a Windows-flattened symlink, a notes vault outside the repo, or
+some other thing you have and your neighbour does not, it is an adapter.
 
 ### 2. Write `plugins/relay-kit/adapters/<name>.md`
 
-Follow the shape of the existing six. The headings are a contract, not decoration:
+Follow the shape of the existing nine. The headings are a contract, not decoration:
 
 ```markdown
 # Adapter: <name>
 
-**Used by:** `/afk`, `/yourturn`          ← which rituals may run it
+**Used by:** `/afk`, `/yourturn`, `/closeout`   ← which rituals may run it
 **Turn it on if:** <the condition in the reader's own terms>
 
 ## Why
@@ -55,7 +56,8 @@ that actually happened, the adapter is probably not worth shipping.
 
 ## Detect
 
-The exact commands, in fenced bash blocks. Assume nothing about the platform.
+The exact commands, in fenced bash blocks. Assume nothing about the platform (test on macOS
+bash 3.2 and Windows Git Bash).
 
 ## Report
 
@@ -80,12 +82,13 @@ than by a shell probe (see `vault-journal.md`).
 
 If your adapter needs a machine-level value (a path outside the repo, a token, a mirror
 location), add it to `userConfig` in `plugins/relay-kit/.claude-plugin/plugin.json` rather than
-to the repo config. Per-machine values do not belong in a file a team shares.
+to the repo config (and document the Notes fallback for non-Claude tools).
 
 ### 4. Obey the same rules as the rituals
 
-- **Read-only.** Never commit, push, stash, reset, or delete. Not even inside a nested repo, not
-  even when the main repo is being committed.
+- **Read-only by default.** Never commit, push, stash, reset, or delete. Any optional cleanup
+  procedure (such as `worktree-hygiene`) must run only inside `/closeout` Phase B after explicit
+  per-item approval and immediate re-verification.
 - **Silent when clean.** An adapter that prints "nothing to report" on every run trains people to
   stop reading the output.
 - **Unverified, never clean.** If the check cannot run — a missing command, a repo that will not
@@ -118,9 +121,9 @@ claude -p "/relay-kit:afk" --allowedTools "Bash(git *)" Bash Read Grep Glob
 ```
 
 `--allowedTools Bash` on its own does **not** get past the permission gate for `git fetch`; the
-`Bash(git *)` entry has to be listed explicitly. Add `Write Edit` when testing `/journal` or
-`/handoff`. For `/yourturn`, point `XDG_CACHE_HOME` at a disposable directory outside
-the test checkout. Run against a local bare remote and verify the loaded version first.
+`Bash(git *)` entry has to be listed explicitly. Add `Write Edit` when testing `/journal`,
+`/handoff`, or `/closeout`. For `/yourturn`, point `XDG_CACHE_HOME` at a disposable directory
+outside the test checkout. Run against a local bare remote and verify the loaded version first.
 Interrupt pickup after the first pull, retry on the same branch and check that each new
 commit appears once. A subsequent successful pickup should show no new commits.
 
@@ -149,7 +152,8 @@ what broke and what fixed it, not just what changed.
 
 ## Out of scope
 
-- Anything that fixes, syncs, or cleans up on its own. This is deliberate; see DESIGN.md §1.
+- Destructive automation (`--force`, `reset --hard`, auto-merge, auto-stash, deleting unmerged or
+  local branches). See DESIGN.md §1.
 - A project-management layer. The kit points at your plan documents and does not replace them.
 - A parser, schema, or lint for `relay.config.md`. See DESIGN.md §3.
 

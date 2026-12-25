@@ -1,5 +1,91 @@
 # Changelog
 
+## 2.0.0 — 2026-12-25
+
+Separates strictly read-only inspection (`/afk`) from explicit, two-phase wrap-up (`/closeout`),
+upgrades `/journal` to facts-first by default, adds three opt-in adapters for multi-repo and
+heavy-worktree workflows, and documents portable Agent Skills (`.agents/skills/`) usage beyond
+Claude Code.
+
+### New skill
+
+- `/closeout` (1.0.0):
+  - Two modes: **`full`** (whole-machine departure) and **`-mini`** (strictly scoped to the
+    current session's paths, commits, plan, outputs, and journal facts — never sweeps parallel
+    sessions).
+  - Two-phase flow: Phase A completes inspection, decision triage, and pre-authorized saves
+    (only when explicitly authorized or `closeout_auto_git: yes` in config Notes); Phase B
+    batches every pending write or cleanup into one confirmation turn. Fast-paths straight to
+    the summary when zero decisions remain.
+  - Strict safety gates: narrow-scope staging with mandatory `git diff --cached --name-only`
+    read-back, fast-forward push with remote SHA read-back, no `--force`, no `reset --hard`,
+    no auto-merge, no service stopping, and no deleting unmerged or local branches.
+
+### Ritual and skill upgrades
+
+- `/afk` (2.0.0):
+  - Strictly read-only boundary preserved; end-of-day writes now route to `/closeout`.
+  - Adds a **three-tier departure verdict** (`Handle before leaving`, `Safe to leave with
+    follow-ups`, `Local checks clean`) and **rush mode** (still runs all applicable checks,
+    collapses clean results to 4 lines without dropping failures, gaps, or human gates).
+  - Distinguishes clean, already-merged worktree branches without an upstream from unpushed work.
+  - Checks cross-machine / fresh-session verification coverage against the active plan and
+    today's journal frontmatter pointer (read-only).
+- `/journal` (2.0.0):
+  - **Breaking workflow default:** `/journal` is now **facts-first** by default, building a
+    structured entry from confirmed session evidence and today's commits (no Q1–Q7 ceremony).
+    Pass `/journal -guided` for the classic 7-question reflection interview.
+  - Adds [`references/entry-format.md`](plugins/relay-kit/skills/journal/references/entry-format.md):
+    strict 3-column `## Worklog` table, completion status vocabulary (`[discussion only]`,
+    `[draft]`, `[built]`, `[shipped]`, `[AI]`, `[unverified]`), cross-session merge rules by
+    `<project> + <outcome>`, and a data coverage receipt.
+- `/yourturn` (2.0.0):
+  - **Action-triaged output:** mutually exclusive buckets (*Next on this machine*, *Other machine /
+    Cloud*, *Human-only*, *Needs your decision* with structured decision cards) so no item is
+    duplicated; labels journal context "Last session's work" when 0 commits came from elsewhere.
+  - Adds per-project unmerged branch inspection when `/yourturn <project>` is invoked (resolving
+    nested repos cleanly).
+- `/handoff` (2.0.0):
+  - Adds **session-scoped mode** for parallel sessions sharing a checkout (never sweeps other
+    sessions' dirty files; enforces one repo / one topic per note).
+  - Prints **one** recommended pasteable form by default (Pointer version only on same machine
+    with confirmed repo access; Self-contained version otherwise; both only if requested).
+- `/project-sync` (1.1.0):
+  - Adds `GIT_TERMINAL_PROMPT=0 GCM_INTERACTIVE=never` to `git pull --ff-only` so credential-gated
+    remotes fail fast instead of hanging.
+
+### New and updated adapters (all default `no`)
+
+- `multi-repo-sweep` (new): sweeps sibling repos and registered git worktrees under
+  `workspace_root` (optional `userConfig` key) — offline local snapshot in `/afk`, safe
+  per-shared-Git-dir fetch + `--ff-only` on clean, strictly-behind checkouts in `/yourturn`.
+- `worktree-hygiene` (new): read-only inventory of removable merged worktrees, review-needed
+  worktrees, unmerged local branches, stashes, and merged remote branches on `origin` via
+  `ls-remote`; optional cleanup runs only in `/closeout` Phase B after per-item approval and
+  immediate re-verification.
+- `plan-hygiene` (new): detects untracked (`??`) and git-ignored (`!!`) `PLAN.md` files via
+  `git ls-files` (descending into ignored directories) and reconciles recent `Plan:` trailer
+  commits against open plan items.
+- `queue-check` (updated): adds multi-stage schedule migration reporting so partial rollouts are
+  never collapsed into "done".
+- `mirror-skills` (updated): documents `.agents/skills/` mirroring for Codex, Antigravity,
+  Cursor, and Orca.
+
+### Multi-tool and documentation
+
+- `README.md`, `README.zh-TW.md`, `docs/DESIGN.md`, `CONTRIBUTING.md`, and
+  `templates/relay.config.md` updated for v2.0.0, including portable `.agents/skills/` setup
+  for Codex, Antigravity, Cursor, and Orca alongside Claude Code plugin installation.
+
+**Verification scope.** On macOS (`bash 3.2.57`), both `.claude-plugin/marketplace.json` and
+`plugins/relay-kit/.claude-plugin/plugin.json` passed JSON parsing and `claude plugin validate`,
+privacy grep returned 0 hits, relative Markdown link checks passed, `git diff --check` passed,
+and all 7 exact-block isolated testbed scenarios passed (covering `/afk` merged-worktree
+exemption and read-only invariance, `multi-repo-sweep`, `worktree-hygiene`, `plan-hygiene`,
+`/yourturn` project-branch audit and `pickup.md` transaction, `/handoff` `awk` self-check, and
+`/journal` revision hash check). Windows Git Bash execution and live interactive Claude Code
+plugin loading for v2.0.0 have not been run yet.
+
 ## 1.5.0 — 2026-12-20
 
 - `/afk` reports the disposition of known session outputs. Both sweeps distinguish

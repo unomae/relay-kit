@@ -43,6 +43,12 @@ runner keeps seeing it as done and refuses to move on.
   every later task is blocked behind it. Say what to remove.
 - **Open PRs from the prefix** → one line each, plus the reminder that merging is not enough — the
   queue entry has to be ticked off too, since the runner treats the queue as read-only.
+- **Multi-stage schedule transitions** → when a scheduled job is migrating from an old runner to
+  a new one, do **not** collapse progress into "done" or "in progress". Report each stage with
+  only the evidence you actually have:
+  `new schedule configured -> first real run (date & what ran) -> old schedule disabled -> remaining action`.
+  For example: `enabled -> 12/22 empty-queue run passed (no build task yet) -> old schedule awaiting your disable confirmation`.
+  Never disable the old schedule or close the migration automatically.
 - **Neither, and both queries succeeded** → say nothing.
 - **A query failed** (not logged in, offline, timed out) → say the check did not complete.
   Never let "could not find out" print as "nothing there". That is the one failure mode this

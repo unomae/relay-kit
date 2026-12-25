@@ -1,6 +1,6 @@
 ---
 name: project-sync
-version: 1.0.0
+version: 1.1.0
 description: |
   Bring the current git project up to date and scan its structure, so later work starts from
   reliable context. Triggers on "sync the project", "pull latest and scan the structure",
@@ -52,11 +52,13 @@ explicitly said "pull latest", prefer `git pull --ff-only`.
 ### 3. Pull
 
 ```bash
-git pull --ff-only
+GIT_TERMINAL_PROMPT=0 GCM_INTERACTIVE=never git pull --ff-only
 ```
 
-Fall back to plain `git pull` only where `--ff-only` is unavailable. On conflict, divergence or
-any other error: stop, report the error and the affected files, and resolve nothing automatically.
+Non-interactive credentials flags keep a pull that needs login from hanging silently; report it
+as "sync needs a login on this machine" and stop. Fall back to plain `git pull` only where
+`--ff-only` is unavailable. On conflict, divergence or any other error: stop, report the error
+and the affected files, and resolve nothing automatically.
 
 ### 4. Post-pull check
 

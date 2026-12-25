@@ -1,8 +1,9 @@
 # Adapter: mirror-skills
 
 **Used by:** `/yourturn`
-**Turn it on if:** you use a second agent tool alongside Claude Code that reads its instructions
-from a different directory, and you keep one canonical copy in the repo.
+**Turn it on if:** you use multiple agent tools alongside Claude Code (such as Codex,
+Antigravity, Cursor, or Orca) that read skills from `.agents/skills/` or another directory, and
+you keep one canonical copy in the repo.
 
 ## Why
 

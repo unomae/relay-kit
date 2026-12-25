@@ -2,35 +2,30 @@
 
 # Relay Kit
 
-**三個唯讀儀式，讓 context 在每次換機器、換工具、換 session 之間不斷線。**
+**跨裝置、多工具的接力儀式，讓 context 在換機器、換工具、開新 session 之間不斷線。**
 
 [English](README.md)
 
-Session 會結束，工作不會。中間那段空白，就是 Relay Kit 想要補的洞——離開電腦前收乾淨、把只活在對話
-裡的東西寫下來、然後等你回來繼續在另外一台電腦做的時候接得回去。
+Session 會結束，工作不會。Relay Kit 補的是中間那段斷層：離開前唯讀巡檢、收工時有邊界地存檔寫日記、把只活在對話裡的脈絡寫下來，以及坐回另一台電腦時接回進度。
 
-工作、家裡電腦兩邊跑的時候非常適合。
+工作和家裡兩台電腦來回切換，或同時混用 Claude Code、Codex、Antigravity、Cursor、Orca 時，這套流程最有用。
 
 ---
 
 ## 問題在哪
 
-一言以蔽之：**接手的人看不到你的對話，他只讀得到空氣。**
+**接手的人看不到你的對話，他只讀得到磁碟上的檔案。**
 
-這句話聽起來像廢話，你這個 session 累積的東西，一關上就沒了，而且只有
-一半活得下來：
+你在這個 session 累積的東西其實分成兩層，只有一半撐得過 session 結束：
 
 | | 活在哪 | 撐得過 session 結束嗎 |
 | :-- | :-- | :-- |
-| **持久層**——commit、計劃書、README、筆記 | 磁碟上 | 會。用指標指過去就好，不要複製。 |
-| **揮發層**——已經拍板的決策、還沒解的問題、已經證明走不通的路 | 只在對話裡 | **不會，直接蒸發。** |
+| **持久層**——commit、計劃書、README、筆記 | 磁碟上 | 會。指路徑就好，不要整段複製。 |
+| **揮發層**——拍板的決策、還沒解的問題、已經證實走不通的路 | 只在對話裡 | **不會，直接蒸發。** |
 
-每一次痛苦的交接，前篇一律：揮發層掉了，於是下一個 session 把定案的決策重吵一次，或者
-一頭撞進你早就走過、也早就知道走不通的那條死路。
+痛苦的交接多半重複同一個劇本：揮發層不見了，下一個 session 把定案的決策重吵一次，或者再撞一次早就確認走不通的死路。
 
-那漏的是哪一端呢？你可能會想說是「換了工作/電腦」pull 了但沒接好。其實不是，**通常在離開電腦那端就已經漏了**
-——commit 了沒 push、服務還佔著 port、計劃書早就跟 code 對不上。而等你發現的時候，人已經坐在
-另一台電腦從頭來過。
+而且問題通常在**離開這台電腦那端**就已經種下——commit 了沒 push、服務還佔著 port、`PLAN.md` 剛好撞到 `.gitignore` 沒進版控、計劃書早就跟程式對不上。等你發現的時候，人已經坐在另一台電腦前。
 
 ```mermaid
 flowchart TB
@@ -46,31 +41,33 @@ flowchart TB
 
 ---
 
-## 三個儀式
+## 核心儀式與配套 Skill
 
-三個儀式對應三個時間點：走之前、換工具的時候、坐回來之後。
+三個**純唯讀**核心儀式，加上一個明確授權後才寫入的**收工編排器**：
 
-| 儀式 | 什麼時候用 | 做什麼 |
-| :-- | :-- | :-- |
-| **`/afk`** | 離開這台機器前 | 唯讀巡檢：哪些 commit 還沒 push、哪些改動還沒 commit、哪個服務還開著、哪份計劃書已經跟 code 對不上。它只講，不動手。 |
-| **`/handoff`** | 要換工具、換模型，或 context 長到該開新 session 了 | 把揮發層從對話裡榨出來，寫成一份「對方冷啟也讀得懂」的帖。敏感資訊會先遮掉，持久層只給路徑不整段複製，貼到哪裡都能跑。 |
-| **`/yourturn`** | 坐回來的時候 | 先同步，再告訴你：到底變了什麼、每個專案走到哪、哪些狀態已經過期、這台機器還有什麼沒啟動。 |
+| 儀式 | 性質 | 什麼時候用 | 做什麼 |
+| :-- | :-- | :-- | :-- |
+| **`/afk`** | 純唯讀 | 離開這台機器前想先確認現況 | 零風險離機巡檢，開頭給三級離機結論（也支援趕時間精簡模式）：查未 push commit、未 commit 改動、執行中服務、計劃書漂移與跨機待驗缺口。絕不動手改任何東西。 |
+| **`/closeout`** | 明確授權收工（`full`／`-mini`） | 結束今天的工作，或只把目前這個 session 收尾存檔 | 分兩階段：階段 A 巡檢並備妥項目（獲明確授權時直接執行快轉 Git 保存與事實日記）；階段 B 把需要你拍板的項目集中問一次。`-mini` 只動當前 session 範圍，不掃並行工作。 |
+| **`/handoff`** | 唯讀（僅寫交棒帖） | 換工具、換模型，或 context 太長要開新 session | 把揮發層榨出來，寫成一份去敏、冷啟就讀得懂的交棒帖，持久層只指路徑。支援並行工作樹的 session 範圍模式，預設只印最適用的一種版本。 |
+| **`/yourturn`** | 唯讀同步＋行動分流 | 坐回另一台電腦時 | 安全快轉同步，中斷可重接，並把待辦互斥分流成「這台能做／另一台或雲端／只需人工操作／待你決定」，同一項不重複列。 |
 
-另外附兩個配套 skill：**`/project-sync`**（安全同步 + 架構掃描）跟 **`/journal`**（每天一篇
-日記，它的 frontmatter 讓 `/yourturn` 用很低的成本就知道你昨天在幹嘛）。
+另外附兩個配套 skill：
+- **`/journal`**——**預設改為事實模式**：直接依已確認的對話證據與今日 commit 生成結構化日記（`Worklog` 三欄表、`What got done` 狀態標記與 YAML frontmatter）；要跑原本的 7 題反思問答就打 **`/journal -guided`**。
+- **`/project-sync`**——安全快轉同步加上專案結構掃描。
 
 ```mermaid
 flowchart LR
     subgraph A["機器 A · Session A"]
-        W1["工作中"] --> AFK["<b>/afk</b><br/>收乾淨"]
+        W1["工作中"] --> AFK["<b>/afk</b>（純唯讀）<br/>或 <b>/closeout</b>（full / -mini）"]
         W1 --> HO["<b>/handoff</b><br/>榨出揮發記憶"]
     end
 
-    AFK -->|"你自己 push"| DISK[("git · 計劃書<br/>交棒帖")]
-    HO -->|"寫出那份帖"| DISK
+    AFK -->|"你自己推（或核准保存）"| DISK[("git · 計劃書<br/>日記 · 交棒帖")]
+    HO -->|"寫出交棒帖"| DISK
     HO -.->|"貼給別的工具"| OTHER["另一個模型<br/>或全新 session"]
 
-    DISK --> YT["<b>/yourturn</b><br/>接手"]
+    DISK --> YT["<b>/yourturn</b><br/>同步與分流"]
 
     subgraph B["機器 B · Session B"]
         YT --> W2["工作中"]
@@ -83,8 +80,7 @@ flowchart LR
 
 ## 實際印出來長這樣
 
-講這麼多，不如直接看它吐什麼出來。下面是在一個 demo repo 實跑 `/afk` 的結果——那個 repo 裡有
-一個 commit 沒 push，還有一個沒收乾淨的暫存檔：
+在一個 demo repo 實跑 `/afk` 的輸出——裡面有一筆沒 push 的 commit，還有一個沒收乾淨的暫存檔：
 
 ![/afk 的終端機輸出：未 push 的 commit 排第一個、未追蹤的草稿檔、服務檢查，以及 api/retry.py 跟第一份該讀的文件之間的漂移](docs/media/afk-zh-TW.svg)
 
@@ -92,7 +88,7 @@ flowchart LR
 
 ### 離機和重接實測
 
-下面兩張圖整理了兩個獨立測試庫的命令輸出。第一個庫裡，報告已經 commit，還沒 push。草稿則還沒加入 Git。
+下面兩張圖整理自兩個獨立測試庫的命令輸出。第一個庫裡，報告已經 commit、還沒 push，草稿則還沒加入 Git。
 
 ![離機檢查顯示一筆未推送的提交、修改過的筆記和未追蹤的草稿](docs/media/departure.png)
 
@@ -102,164 +98,188 @@ flowchart LR
 
 ## 快速開始
 
-需要 Claude Code。
+### 方式一：Claude Code Plugin（Claude Code 使用者推薦）
+
+在互動式 Claude Code session 裡執行：
 
 ```
 /plugin marketplace add unomae/relay-kit
 /plugin install relay-kit@relay-kit
 ```
 
-接著把設定範本複製進你的 repo，再改成你自己的表：
+如果想用 CLI 只裝在單一 repo，切到該 repo 根目錄執行：
+
+```bash
+claude plugin marketplace add unomae/relay-kit --scope local
+claude plugin install 'relay-kit@relay-kit' --scope local
+claude plugin list
+```
+
+確認列表裡 `relay-kit@relay-kit` 顯示 `Scope: local` 且 `Status: enabled`。`marketplace add` 只註冊來源，仍需跑 `install`。
+
+### 方式二：Codex、Antigravity、Cursor、Orca 或其他支援 `SKILL.md` 的工具
+
+[`plugins/relay-kit/skills/`](plugins/relay-kit/skills/) 裡的 6 個目錄都是標準 `SKILL.md` 加可攜 Bash 片段，沒有額外執行期依賴。把這個 repo clone 下來，複製或 symlink 到工具的 skills 資料夾（例如 `~/.agents/skills/` 或 `<repo>/.agents/skills/`）就能用：
+
+```bash
+git clone https://github.com/unomae/relay-kit.git ~/relay-kit
+mkdir -p ~/.agents/skills
+for s in afk closeout handoff yourturn journal project-sync; do
+  ln -s ~/relay-kit/plugins/relay-kit/skills/"$s" ~/.agents/skills/"$s"
+done
+```
+
+非 Claude Code 工具沒有外掛的 `userConfig` 設定介面，需要自訂 `workspace_root`、`vault_root`、`journal_dir`、`handoff_dir` 時，直接寫在 repo 內 `.claude/relay.config.md` 的 **Notes** 區即可。
+
+### 補上 repo 設定檔
+
+把設定範本複製進你的 repo，再改成自己的表：
 
 ```bash
 mkdir -p .claude
 curl -o .claude/relay.config.md https://raw.githubusercontent.com/unomae/relay-kit/main/templates/relay.config.md
 ```
 
-或者直接照 [`templates/relay.config.md`](templates/relay.config.md) 手動建一份
-`.claude/relay.config.md`，一樣。
+或照 [`templates/relay.config.md`](templates/relay.config.md) 手動建立 `.claude/relay.config.md`。
 
-設定就這樣，沒有第二步。唯一要注意的是：plugin 的 skill 是 session 啟動時載入的，所以你得先
-開一個新 session，才叫得動它。然後試跑：
+Skill 是在 session 啟動時載入的，裝完要開一個新 session 才叫得動，接著試跑：
 
 ```
 /relay-kit:afk
 ```
 
-**完全不設定也能跑**，只是這樣拿到的只有 git 那層的檢查，沒有專案層的判斷。設定檔的價值在於
-讓儀式講得出這種話：*「你重寫了 api 的 retry 邏輯，但它的計劃書從那之後就沒動過。」*
+（在 Codex、Antigravity 或 Orca 可直接說 `$afk` 或 `afk`。）
+
+**完全不設定也能跑**，只是拿到的會是 Git 層的檢查，少了專案層判斷。設定檔讓儀式說得出這類提醒：*「你改了 api 的 retry 邏輯，但它的計劃書從那之後沒動過。」*
 
 ### 更新
 
-裝好的 plugin 不會自己跟著新版前進。要更新，先刷新 marketplace，再更新 plugin：
+裝好的 Claude Code plugin 不會自己升級。先更新 marketplace，再更新 plugin：
 
 ```bash
 claude plugin marketplace update relay-kit
 claude plugin update relay-kit@relay-kit
 ```
 
-如果你是用 `--scope local` 裝的，兩條都要在那個 repo 的根目錄跑，第二條再加上 `--scope local`。
-local 安裝只屬於那一個 repo，在別的目錄跑會找不到它。
+用 `--scope local` 裝的話，兩條都要在該 repo 根目錄執行，第二條加上 `--scope local`。用 symlink 掛進 `.agents/skills/` 的話，執行 `git -C ~/relay-kit pull --ff-only` 就能同步更新。
 
-更新完要開一個新 session。skill 是 session 啟動時載入的，你跑更新的那個 session 還是舊版。
-更新不會動到你的 `.claude/relay.config.md`。每版改了什麼見 [`CHANGELOG.md`](CHANGELOG.md)。
+更新完重開新 session。`.claude/relay.config.md` 不會被覆蓋。版本異動見 [`CHANGELOG.md`](CHANGELOG.md)。
 
 ---
 
 ## 設定檔
 
-一個 repo 一份 `.claude/relay.config.md`，裡面三張表。
+每個 repo 一份 `.claude/relay.config.md`，裡面三張表加一段 **Notes**。刻意用 Markdown 而不是 JSON／YAML，是因為 **agent 讀它的方式跟你一樣**，沒有 parser；寫壞一行頂多退化成「這欄沒設定」，不會整份報錯讓儀式停擺。
 
-你可能會想說：設定檔為什麼用 Markdown，不用 YAML 或 JSON？因為 **agent 讀它的方式跟你一樣**，
-沒有 parser 這回事。所以格式寫壞了，最糟也只是退化成「這欄沒設定」，而不是整份噴錯、讓儀式
-直接跑不動。
-
-**Projects**——新來的人該從哪份文件開始讀？哪一行指令能證明這個專案還是活的？
+**Projects**——新來的人從哪份文件讀起？哪行指令能證明專案還活著？
 
 | Project | First read | Verify command | Success evidence | Warnings |
 | :-- | :-- | :-- | :-- | :-- |
 | `api` | `api/README.md` | `pytest -q` | exit 0、`0 failed`、無 skip | migration 會打到共用 staging |
 
-`Success evidence` 是最多人跳過、然後最後悔的一欄。少了它，*「我跑過測試了」*這句話沒有人驗得
-了——包括下一個 agent，而它會非常樂意相信自己。
+`Success evidence` 是最常被跳過、事後也最容易後悔的一欄。少了它，*「我跑過測試了」*沒有人能驗——包括下一個 agent。
 
-**Services**——port 跟啟動指令。`/afk` 靠它提醒你服務還開著，`/yourturn` 靠它告訴下一台機器
-該啟什麼。
+**Services**——port 和啟動指令。`/afk` 用來提醒你服務還開著，`/yourturn` 告訴下一台電腦該啟什麼。
 
-**Adapters**——選配的檢查，預設全關，下面會講。
+**Adapters**——選配檢查，預設全關，下面有完整清單。
 
-還有一種值是跟著機器走、不是跟著 repo 走的：放在 repo 外面的筆記庫、找不到 repo 時的 fallback
-路徑、`/handoff` 要把帖寫到哪。這些在安裝時設一次就好：`/plugin` → Relay Kit → configure。
-它們不寫進 repo 那份設定檔，因為那是你這台機器自己的事，不該塞進團隊共用的檔案裡。
+跟著機器走的值（工作區根目錄、repo 外的筆記庫、找不到 repo 時的 fallback 路徑、`/handoff` 輸出位置）在 Claude Code 透過 `/plugin` → Relay Kit → configure 設定，其他工具寫在 **Notes**。
 
 ---
 
-## 它永遠不會做的事
+## 安全邊界
 
-這一段是你敢閉著眼睛跑這些儀式的理由：
+**在 `/afk`、`/handoff`、`/yourturn`（預設純唯讀）：**
 
-- 絕不 `commit`、`push`、`stash`、`reset`，也不會動你工作區裡的任何改動
-- 絕不幫你解 conflict
-- 絕不關掉正在跑的服務，也不刪任何東西
-- 絕不覆蓋你還沒 commit 的工作
+- 絕不 `commit`、`push`、`stash`、`reset`，也不改動工作區檔案
+- 絕不代解 conflict
+- 絕不關掉正在跑的服務，也不刪檔
+- 絕不覆蓋還沒 commit 的改動
 
-巡檢會列出已檢、未檢、失敗和不適用的項目。本機檢查無異常，仍要確認另一台機器拿得到檔案。Git 同步失敗時，接力會停下來。
+**在 `/closeout`（明確授權下的收工流程）：**
 
-### 接力中斷後，哪些工作還找得回來？
+- 預設在階段 B 等你一次確認才寫入；只有當次明說授權，或在設定檔 Notes 開啟 `closeout_auto_git: yes`，階段 A 才會自動 commit 與快轉 push
+- 永遠禁止 `--force` push、`reset --hard`、`clean -f`、自動 merge、自動 stash 或關服務
+- 絕不整庫盲加（`git add -A`），commit 前一律單獨讀回 `git diff --cached --name-only`
+- 絕不刪除未合併分支、本機分支，也不覆寫其他 session 寫進日記的原文
 
-- **離機前**，`/afk` 會提醒你哪些草稿或報告還在暫存區。它只查這次對話已知的成品，不會搬檔。
-- **交棒時**，`/handoff` 會把來源版本和必要附件寫進去識別化的 Markdown 交棒帖。到另一台機器後，把帖子交給 `/yourturn`，它會核對附件是否可用。已經 commit 的檔案也可能還沒推送。
-- **接手時**，`/yourturn` 會在 Git 快轉前把起點記在 `$XDG_CACHE_HOME/relay-kit/`，預設為 `~/.cache/relay-kit/`。中斷後在同一個工作樹、同一條分支重跑，就能找回上次拉下來的提交。摘要備妥就會更新起點，即使你還沒看到結果。清掉快取會失去這段紀錄。快取無法讀寫或上鎖時，會先停下來。處理殘留的鎖之前，先確認沒有其他工作正在寫入。
-- **寫日記時**，`/journal` 會在你確認後重讀當天的內容，遇到衝突就停下來問。若編輯工具無法在寫入當下核對版本，最後一刻仍可能發生覆寫。
+巡檢會分開標明已檢、未檢、失敗和不適用。Git 同步失敗時接力會立刻停手。本機檢查無異常，不代表檔案已經同步到另一台電腦。
+
+### 接力中斷後，哪些東西還找得回來？
+
+- **離機巡檢**：`/afk` 會標出暫存區還沒歸檔的草稿與報告，以及缺少計劃書或日記指標的跨機待驗項，但不會替你搬檔或改檔。
+- **收工存檔**：`/closeout -mini` 只收當前 session 範圍、不干擾並行 session；`/closeout` full 會跑完兩階段收尾並回讀遠端 SHA。
+- **交棒**：`/handoff` 把來源版本和必要附件寫進去敏的 Markdown 交棒帖。到另一台電腦後交給 `/yourturn` 核對附件是否存在。已 commit 的檔案也可能還沒 push。
+- **接手**：`/yourturn` 在快轉 pull 之前，把起點記在 `$XDG_CACHE_HOME/relay-kit/`（預設 `~/.cache/relay-kit/`）。中斷後在同一工作樹、同一條分支重跑，就能找回上次拉下來的提交。摘要備妥才會更新起點。快取被清掉會失去這段紀錄；快取鎖住或讀不到會直接停手，清殘留鎖前先確認沒有其他行程在寫。
+- **寫日記**：`/journal` 會在確認後重讀當日檔案，遇衝突就停下問人。如果編輯工具無法在寫入當下檢查版本，最後一刻仍有競態風險，不會宣稱原子合併。
 
 ---
 
 ## 每個檢查為什麼存在
 
-下面每一條都不是想像出來的，是真的踩過：
+每一條都來自實際踩過的坑：
 
 | 檢查 | 來自哪次事故 |
 | :-- | :-- |
-| 「已 commit 未 push」排在所有項目最前面 | 到了另一台機器，pull 下來，什麼都沒有。東西前一晚就 commit 了，只是從來沒 push。 |
-| Nested repo 掃描 | 主 repo 裡面還藏了另一個 repo。外層 `git status` 說一切乾淨——它本來就不會看進去。 |
-| 偵測被壓平的 symlink | Windows checkout 把版控裡的 symlink 寫成了普通文字檔。全程沒有任何警告，下一次 commit 就替所有人弄壞它。 |
-| 「這次 pull 改到了 relay 自己」 | 指令是在 pull **之前**就載入的。所以這次 pull 如果更新了它自己，你跑的還是舊版——輸出看起來完全正常，而且是錯的。 |
-| code 跟計劃書的漂移 | 計劃書說一套、code 說另一套，然後下一個 session 相信了計劃書。 |
-| 佇列卡死排在待審 PR 前面 | 一個做完卻沒銷帳的項目卡在佇列裡，fail-closed 的排程器於是**每一晚**都直接跳過施工，全程無聲。 |
-| 「查詢失敗」要大聲講，不准印成「沒有東西」 | macOS 預設沒有 `timeout` 這個指令，command not found 被重導吃掉，空結果印成「一切正常」。那個檢查其實已經死了好幾天。 |
+| 「已 commit 未 push」排在最前面 | 到了另一台電腦 pull 下來什麼都沒有，東西前一晚就 commit 了，只是沒 push。 |
+| 平行多庫與 nested repo 掃描 | 工作區裡有多個平行 repo 或嵌套 repo，主庫 `git status` 一片乾淨，旁邊那庫卻留了一整天沒推的改動。 |
+| 未追蹤／被 `.gitignore` 忽略的 `PLAN.md` 偵測 | 更新完計劃書卻因命中忽略規則沒進 Git，另一台電腦拉下來完全沒看到。 |
+| Worktree 與已併入遠端分支盤點 | 多代理並行開發留下大量已併入的 worktree 與遠端殘留分支，把每次巡檢輸出淹沒。 |
+| 偵測被壓平的 symlink | Windows checkout 把版控 symlink 寫成普通文字檔，沒人警告，下一次 commit 就幫所有人弄壞它。 |
+| 「這次 pull 改到了 relay 自己」 | 指令在 pull **之前**載入，pull 更新了自己時你跑的還是舊版，輸出看起來完全正常但其實不準。 |
+| 程式和計劃書的漂移 | 計劃書說一套、程式說另一套，下一個 session 卻相信了計劃書。 |
+| 佇列卡死排在待審 PR 前面 | 做完沒銷帳的項目卡在佇列頭，fail-closed 排程器於是每晚靜默跳過。 |
+| 「查詢失敗」要大聲講，不准印成「沒有東西」 | macOS 預設沒有 `timeout`，錯誤被重導吃掉後印成「一切正常」，那個檢查其實死了好幾天。 |
 
-最後一條就是整個 kit 的地基，也是這份 README 最希望你記住的一句話：**真正危險的輸出從來不是
-錯誤訊息，而是一份根本沒跑過的檢查，交出來的一張乾淨報告。**
+最後一條是整套工具的地基：**真正危險的輸出從來不是錯誤訊息，而是一支根本沒跑過的檢查，交出來的一張乾淨報告。**
 
 ---
 
 ## Adapters（選配檢查）
 
-為什麼要做成選配？因為裝完就塞你一整螢幕的檢查，其中大半在你的環境裡永遠不可能觸發，那你很快
-就會學會跳過整份輸出——到那時候，所有檢查就一起失效了。所以預設全關，要哪個就去設定檔的
-Adapters 表打開哪個。
+預設全關，避免裝完就出現一整螢幕在你的環境裡永遠不會觸發的項目。需要哪個就在設定檔的 Adapters 表改成 `yes`。
 
 | Adapter | 加了什麼 |
 | :-- | :-- |
-| `nested-repos` | 掃 repo 裡面嵌套的其他 git checkout |
+| `nested-repos` | 掃描主 repo 裡面嵌套的其他 git checkout |
+| `multi-repo-sweep` | 掃描 `workspace_root` 下的平行 repo 與所有已登記 worktree（`/afk` 離線快照，`/yourturn` 安全 `--ff-only` 對帳） |
+| `worktree-hygiene` | 盤點可安全移除的已併入 worktree、未併入本機分支、stash 與 `origin` 上已併入的殘留遠端分支 |
+| `plan-hygiene` | 偵測未追蹤或被 `.gitignore` 忽略的 `PLAN.md`，並比對近期 `Plan:` 提交與未勾選計劃項 |
 | `symlink-repair` | 偵測被 Windows checkout 壓平的 symlink，並提議還原 |
-| `hooks-path` | 確認版控裡的共用 git hook 在這台機器真的有生效 |
-| `mirror-skills` | pull 完之後，把 skills 重新鏡像給第二個 agent 工具 |
-| `queue-check` | 回報排程自動化的佇列狀態，還有待審的 PR |
-| `vault-journal` | 日記放在 repo 外面（Obsidian、雲端同步資料夾那種） |
+| `hooks-path` | 確認版控裡的共用 git hook 在這台機器確實有生效 |
+| `mirror-skills` | pull 完後同步更新第二個 agent 工具的 skills 鏡像（例如 `.agents/skills/`） |
+| `queue-check` | 回報排程自動化佇列卡死、待審 PR 與多階段排程切換進度 |
+| `vault-journal` | 日記放在 repo 外面（Obsidian、雲端同步資料夾等） |
 
-各自的說明在 [`plugins/relay-kit/adapters/`](plugins/relay-kit/adapters/)。
+各自說明在 [`plugins/relay-kit/adapters/`](plugins/relay-kit/adapters/)。
 
 ---
 
-## 可以搭什麼用
+## 相容工具
 
-- **Claude Code**——裝成 plugin，skill 會帶命名空間：`/relay-kit:afk`，其他兩個依此類推。
-- **任何其他 agent 工具**——`/handoff` 會另外產一份自帶內容的版本。貼給別的模型、貼進全新的
-  session、貼到同事的聊天室都行，對方碰不到你的 repo 也沒關係。
-- **人類同事**——那份帖就是純 Markdown，而且是寫給「完全不知道你這個 session 發生過什麼」的
-  人看的。
+- **Claude Code**——以 plugin 安裝，指令帶命名空間：`/relay-kit:afk`、`/relay-kit:closeout` 等。
+- **Codex、Antigravity、Cursor、Orca**——直接透過 `.agents/skills/` 載入 `plugins/relay-kit/skills/*`（標準 `SKILL.md`，零依賴）。
+- **其他 agent 工具**——`/handoff` 會產出已去敏的自帶內容版本，貼到別的模型或全新對話就能接手，不需要存取 repo。
+- **人類同事**——交棒帖就是純 Markdown，寫給完全沒參與這次對話的讀者看。
 
 ---
 
 ## 這些情況不適合
 
-- 你只用一台機器、一個工具，而且從來不掉 session。那這三個儀式對你來說就只是儀式感。
-- 你想要的是「發現問題就順手修好」的工具。這個 kit 刻意停在**告訴你**這一步，不會再往前一步。
-- 你需要一整套專案管理層。這是交接協定，不是追蹤系統——它指向你的計劃書，不打算取代它。
+- 你只用一台電腦、一個工具，而且不太會開新 session 接續工作，這套儀式只會增加負擔。
+- 你想要工具自動 force-push、自動解衝突或幫你重寫歷史。即使 `/closeout` 也只做快轉保存與明確核准後的動作。
+- 你需要完整的專案管理系統。這是交接協定，不是看板工具——它指向你的計劃書，不打算取代它。
 
 ---
 
 ## 想貢獻
 
-最有價值的貢獻是一個新的 adapter：一個只有你那種環境才會觸發、多數人根本用不到的檢查。
-怎麼做見 [CONTRIBUTING.md](CONTRIBUTING.md)。
+最有價值的貢獻是一個新的 adapter：解決你那種工作環境獨有、但多數人用不到的失效模式。寫法見 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
 ---
 
 ## 出處
 
-從一套實際在用的雙機、多工具環境裡抽出來，再通用化。`/journal` 的問題設計改編自 Raymond Hou
-的每日日記 skill。
+從一套實際運作的雙機、多工具環境抽離並通用化。`/journal -guided` 的 7 題反思架構改編自 Raymond Hou 的每日日記 skill。
 
 MIT 授權，見 [LICENSE](LICENSE)。
